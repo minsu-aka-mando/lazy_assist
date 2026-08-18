@@ -76,7 +76,27 @@ namespace LazyAssist.VsExtension.Commands
             if (string.IsNullOrWhiteSpace(selectedWord))
                 return;
 
+            // 1. Immediately index current active file
             indexer.IndexFile(currentPath, force: false);
+
+            // 2. Immediately index paired header/source file if exists
+            var switcher = new LazyAssist.Core.Services.HeaderCppSwitcher();
+            string? pairPath = switcher.GetCounterpartFilePath(currentPath);
+            if (!string.IsNullOrEmpty(pairPath) && File.Exists(pairPath))
+            {
+                indexer.IndexFile(pairPath, force: false);
+            }
+
+            // 3. Immediately index directly included headers from current file
+            var includes = indexer.ExtractIncludes(currentPath);
+            foreach (var inc in includes)
+            {
+                string? resolved = indexer.ResolveIncludeFilePath(currentPath, inc);
+                if (!string.IsNullOrEmpty(resolved) && File.Exists(resolved))
+                {
+                    indexer.IndexFile(resolved, force: false);
+                }
+            }
 
             var targetSymbol = indexer.FindDefinition(selectedWord, currentPath, currentLine);
             if (targetSymbol != null && File.Exists(targetSymbol.FilePath))

@@ -178,7 +178,44 @@ namespace LazyAssist.VsExtension
 
             OutputLog($"Symbol Database initialized for Solution: '{dbPath}'");
 
-            // Trigger background solution indexing on a separate thread
+            // 1. Immediately prioritize and index all currently open documents and active document in the IDE
+            try
+            {
+                if (dte?.Documents != null)
+                {
+                    foreach (Document doc in dte.Documents)
+                    {
+                        try
+                        {
+                            string path = doc.FullName;
+                            if (!string.IsNullOrEmpty(path) && File.Exists(path) && SymbolIndexerService.IsSupportedFile(path))
+                            {
+                                _backgroundQueue.EnqueueHighPriorityFile(path, force: false, resolveIncludes: true);
+                            }
+                        }
+                        catch { }
+                    }
+                }
+
+                if (dte?.ActiveDocument != null)
+                {
+                    try
+                    {
+                        string path = dte.ActiveDocument.FullName;
+                        if (!string.IsNullOrEmpty(path) && File.Exists(path) && SymbolIndexerService.IsSupportedFile(path))
+                        {
+                            _backgroundQueue.EnqueueHighPriorityFile(path, force: false, resolveIncludes: true);
+                        }
+                    }
+                    catch { }
+                }
+            }
+            catch (Exception ex)
+            {
+                OutputLog($"[Warning] Failed to enqueue active/open documents: {ex.Message}");
+            }
+
+            // 2. Trigger background solution full directory indexing on worker threads
             if (!string.IsNullOrEmpty(solutionDir) && Directory.Exists(solutionDir))
             {
                 _backgroundQueue.EnqueueDirectory(solutionDir);
