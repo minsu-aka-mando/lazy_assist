@@ -37,6 +37,8 @@ build_log.txt
 TestResults/
 [Tt]est[Rr]esult*/
 
-# NuGet Packages
+# NuGet & VSIX Packages
 *.nupkg
+*.vsix
+dist/
 packages/
