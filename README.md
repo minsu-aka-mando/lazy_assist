@@ -57,13 +57,13 @@
 
 ### 🛠️ Installation & Build
 
-#### Method 1: Install VSIX Package
-1. Build the solution in **Release** mode (`LazyAssist.VsExtension`).
-2. Double-click the generated `.vsix` file:
+#### Method 1: Direct Install from VSIX (Recommended)
+1. Download or locate `LazyAssist.VsExtension.vsix` under the [`dist/`](dist/LazyAssist.VsExtension.vsix) directory:
    ```text
-   src\LazyAssist.VsExtension\bin\Release\net48\LazyAssist.VsExtension.vsix
+   dist\LazyAssist.VsExtension.vsix
    ```
-3. Follow the VSIX Installer prompts and restart Visual Studio.
+2. Double-click the `.vsix` file to launch the **VSIX Installer**, then click **Install / Modify**.
+3. Launch Visual Studio 2022+ to start using LazyAssist.
 
 #### Method 2: Debug with Experimental Instance
 1. Open `LazyAssist.slnx` or `LazyAssist.sln` in Visual Studio 2022+.
@@ -119,6 +119,19 @@ dotnet test
 | **Toggle Header/CPP** | `Alt + O` | 헤더 파일과 소스 파일 간 즉시 전환 |
 
 *(모든 단축키는 Visual Studio `도구 > 옵션 > 환경 > 키보드` 메뉴에서 자유롭게 변경할 수 있습니다.)*
+
+---
+
+### 🛠️ 설치 및 사용 방법
+
+#### 방법 1: VSIX 패키지로 즉시 설치 (사용자 권장)
+1. [`dist/`](dist/LazyAssist.VsExtension.vsix) 폴더의 `LazyAssist.VsExtension.vsix` 파일을 더블 클릭합니다.
+2. VSIX Installer에서 **설치(Modify / Install)** 버튼을 누릅니다.
+3. Visual Studio 2022+를 실행하면 즉시 LazyAssist 기능이 활성화됩니다.
+
+#### 방법 2: 개발자 디버그 모드 실행
+1. Visual Studio 2022+에서 `LazyAssist.slnx`를 엽니다.
+2. `LazyAssist.VsExtension`을 시작 프로젝트로 설정하고 **`F5`**를 누르면 실험 인스턴스가 실행됩니다.
 
 ---
 

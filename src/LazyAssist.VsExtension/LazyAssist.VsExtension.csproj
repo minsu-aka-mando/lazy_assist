@@ -14,7 +14,7 @@
     <VSIXSubPath>LazyAssist</VSIXSubPath>
     <DeployExtension>false</DeployExtension>
     <CreateVsixContainer>true</CreateVsixContainer>
-    <CopyVsixExtensionFiles>true</CopyVsixExtensionFiles>
+    <CopyVsixExtensionFiles Condition="'$(Configuration)' == 'Debug'">true</CopyVsixExtensionFiles>
     <CopyVsixExtensionLocation>$(LocalAppData)\Microsoft\VisualStudio\18.0_032ef39dExp\Extensions\LazyAssist\LazyAssist.VsExtension\1.0.1</CopyVsixExtensionLocation>
     <StartAction>Program</StartAction>
     <StartProgram>$(DevEnvDir)devenv.exe</StartProgram>
