@@ -115,6 +115,15 @@ namespace LazyAssist.Core.Services
 
         private void ProcessQueue()
         {
+            try
+            {
+                Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
+            }
+            catch
+            {
+                // Fallback if platform does not permit setting thread priority
+            }
+
             var sw = new Stopwatch();
 
             try
