@@ -95,6 +95,24 @@ namespace LazyAssist.Core.Services
             OnProgressChanged?.Invoke(_processedCount, _totalEnqueued, Path.GetFileName(filePath));
         }
 
+        private static readonly HashSet<string> IgnoredDirectoryNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".vs", ".git", ".svn", ".hg", "bin", "obj", "Debug", "Release", "x64", "x86", "arm64",
+            "node_modules", "packages", "TestResults", "bld", "dist"
+        };
+
+        public void EnqueueFiles(IEnumerable<string> filePaths)
+        {
+            if (filePaths == null) return;
+            foreach (var file in filePaths)
+            {
+                if (!string.IsNullOrWhiteSpace(file) && SymbolIndexerService.IsSupportedFile(file))
+                {
+                    EnqueueFile(file, force: false);
+                }
+            }
+        }
+
         public void EnqueueDirectory(string directoryPath)
         {
             if (!Directory.Exists(directoryPath))
@@ -102,15 +120,38 @@ namespace LazyAssist.Core.Services
 
             Task.Run(() =>
             {
-                var files = Directory.EnumerateFiles(directoryPath, "*.*", SearchOption.AllDirectories);
-                foreach (var file in files)
+                EnumerateAndEnqueueFiles(directoryPath);
+            });
+        }
+
+        private void EnumerateAndEnqueueFiles(string dirPath)
+        {
+            try
+            {
+                var dirInfo = new DirectoryInfo(dirPath);
+                if (IgnoredDirectoryNames.Contains(dirInfo.Name))
+                    return;
+
+                foreach (var file in Directory.EnumerateFiles(dirPath))
                 {
                     if (SymbolIndexerService.IsSupportedFile(file))
                     {
                         EnqueueFile(file, force: false);
                     }
                 }
-            });
+
+                foreach (var subDir in Directory.EnumerateDirectories(dirPath))
+                {
+                    string subDirName = Path.GetFileName(subDir);
+                    if (!IgnoredDirectoryNames.Contains(subDirName) && !subDirName.StartsWith("."))
+                    {
+                        EnumerateAndEnqueueFiles(subDir);
+                    }
+                }
+            }
+            catch
+            {
+            }
         }
 
         private void ProcessQueue()

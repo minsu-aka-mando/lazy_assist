@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using EnvDTE;
@@ -215,10 +217,113 @@ namespace LazyAssist.VsExtension
                 OutputLog($"[Warning] Failed to enqueue active/open documents: {ex.Message}");
             }
 
-            // 2. Trigger background solution full directory indexing on worker threads
+            // 2. Collect all project files across all projects in the solution (including 2-depth parent/external files)
+            var projectDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                if (dte?.Solution?.Projects != null)
+                {
+                    var projectFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (Project project in dte.Solution.Projects)
+                    {
+                        CollectProjectItems(project, projectFiles, projectDirs);
+                    }
+
+                    OutputLog($"Collected {projectFiles.Count} files directly from Solution Projects.");
+                    _backgroundQueue.EnqueueFiles(projectFiles);
+                }
+            }
+            catch (Exception ex)
+            {
+                OutputLog($"[Warning] Failed to collect project items via DTE: {ex.Message}");
+            }
+
+            // 3. Trigger background indexing for solution directory and all project directories
             if (!string.IsNullOrEmpty(solutionDir) && Directory.Exists(solutionDir))
             {
-                _backgroundQueue.EnqueueDirectory(solutionDir);
+                projectDirs.Add(solutionDir);
+            }
+
+            foreach (var dir in projectDirs)
+            {
+                if (Directory.Exists(dir))
+                {
+                    _backgroundQueue.EnqueueDirectory(dir);
+                }
+            }
+        }
+
+        private static void CollectProjectItems(Project project, HashSet<string> files, HashSet<string> projectDirs)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (project == null) return;
+
+            // Handle Solution Folders
+            if (project.Kind == ProjectKinds.vsProjectKindSolutionFolder)
+            {
+                if (project.ProjectItems != null)
+                {
+                    foreach (ProjectItem item in project.ProjectItems)
+                    {
+                        if (item.SubProject != null)
+                        {
+                            CollectProjectItems(item.SubProject, files, projectDirs);
+                        }
+                    }
+                }
+                return;
+            }
+
+            try
+            {
+                if (!string.IsNullOrEmpty(project.FullName) && File.Exists(project.FullName))
+                {
+                    string? projDir = Path.GetDirectoryName(project.FullName);
+                    if (!string.IsNullOrEmpty(projDir))
+                    {
+                        projectDirs.Add(projDir);
+                    }
+                }
+            }
+            catch { }
+
+            if (project.ProjectItems != null)
+            {
+                CollectItemsRecursive(project.ProjectItems, files, projectDirs);
+            }
+        }
+
+        private static void CollectItemsRecursive(ProjectItems items, HashSet<string> files, HashSet<string> projectDirs)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (items == null) return;
+
+            foreach (ProjectItem item in items)
+            {
+                try
+                {
+                    for (short i = 1; i <= item.FileCount; i++)
+                    {
+                        string filePath = item.FileNames[i];
+                        if (!string.IsNullOrEmpty(filePath) && File.Exists(filePath) && SymbolIndexerService.IsSupportedFile(filePath))
+                        {
+                            files.Add(filePath);
+                        }
+                    }
+
+                    if (item.SubProject != null)
+                    {
+                        CollectProjectItems(item.SubProject, files, projectDirs);
+                    }
+
+                    if (item.ProjectItems != null && item.ProjectItems.Count > 0)
+                    {
+                        CollectItemsRecursive(item.ProjectItems, files, projectDirs);
+                    }
+                }
+                catch
+                {
+                }
             }
         }
 

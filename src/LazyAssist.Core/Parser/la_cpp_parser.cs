@@ -11,12 +11,12 @@ namespace LazyAssist.Core.Parser
     {
         // Class member method definition (e.g. void ClassName::MethodName(args) or ClassName::ClassName(args))
         private static readonly Regex MethodHeaderRegex = new Regex(
-            @"^\s*(?:(?:virtual|static|inline|explicit|constexpr|friend)\s+)*(?:[\w:\*&<>\s]+?\s+)?(?<scope>[\w:]+)::(?<name>~?[\w]+)\s*\((?<args>[^)]*)\)\s*(?:const|override|final|noexcept)?\s*(?:const|override|final|noexcept\([^)]*\))*\s*(?:->\s*[\w:\*&<>]+)?\s*(?::\s*.*)?(?<hasBrace>\{)?(?<hasSemi>;)?$",
+            @"^\s*(?:(?:virtual|static|inline|explicit|constexpr|friend)\s+)*(?:[\w:\*&<>\s]+?\s+)?(?<scope>[\w:]+)::(?<name>~?[\w]+)\s*\((?<args>[^)]*)\)\s*(?:const|override|final|noexcept)?\s*(?:const|override|final|noexcept\([^)]*\))*\s*(?:->\s*[\w:\*&<>]+)?\s*(?::\s*.*)?(?<hasBrace>\{.*)?(?<hasSemi>;)?$",
             RegexOptions.Compiled);
 
         // Global / Namespace function signature
         private static readonly Regex FunctionHeaderRegex = new Regex(
-            @"^\s*(?:(?:virtual|static|inline|explicit|constexpr|friend)\s+)*(?:[\w:\*&<>]+\s+)+(?<name>~?[\w]+)\s*\((?<args>[^)]*)\)\s*(?:const|override|final|noexcept)?\s*(?:const|override|final|noexcept\([^)]*\))*\s*(?:->\s*[\w:\*&<>]+)?\s*(?<hasBrace>\{)?(?<hasSemi>;)?$",
+            @"^\s*(?:(?:virtual|static|inline|explicit|constexpr|friend)\s+)*(?:[\w:\*&<>]+\s+)+(?<name>~?[\w]+)\s*\((?<args>[^)]*)\)\s*(?:const|override|final|noexcept)?\s*(?:const|override|final|noexcept\([^)]*\))*\s*(?:->\s*[\w:\*&<>]+)?\s*(?<hasBrace>\{.*)?(?<hasSemi>;)?$",
             RegexOptions.Compiled);
 
         private static readonly Regex ClassStructRegex = new Regex(
