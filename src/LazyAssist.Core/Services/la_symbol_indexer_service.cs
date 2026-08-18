@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -82,9 +83,17 @@ namespace LazyAssist.Core.Services
             return _cppParser.ExtractIncludes(content!);
         }
 
+        private readonly ConcurrentDictionary<string, string?> _includePathCache = new ConcurrentDictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+
         public string? ResolveIncludeFilePath(string currentFilePath, string includeName)
         {
             if (string.IsNullOrWhiteSpace(includeName)) return null;
+
+            string cacheKey = $"{Path.GetDirectoryName(currentFilePath)}|{includeName}";
+            if (_includePathCache.TryGetValue(cacheKey, out var cachedPath))
+            {
+                return cachedPath;
+            }
 
             // 1. Check relative to current file directory
             string currentDir = Path.GetDirectoryName(currentFilePath) ?? string.Empty;
@@ -92,10 +101,14 @@ namespace LazyAssist.Core.Services
             {
                 string localPath = Path.Combine(currentDir, includeName);
                 if (File.Exists(localPath))
-                    return Path.GetFullPath(localPath);
+                {
+                    string full = Path.GetFullPath(localPath);
+                    _includePathCache[cacheKey] = full;
+                    return full;
+                }
             }
 
-            // 2. Check additional include directories & SDK roots
+            // 2. Direct path check against candidate directories (fast O(1) file existence checks, no deep recursion)
             List<string> candidateDirs;
             lock (_additionalIncludeDirectories)
             {
@@ -108,15 +121,10 @@ namespace LazyAssist.Core.Services
                 {
                     string target = Path.Combine(dir, includeName);
                     if (File.Exists(target))
-                        return Path.GetFullPath(target);
-
-                    // Deep match for common headers (e.g. afxwin.h, afxext.h)
-                    string fileNameOnly = Path.GetFileName(includeName);
-                    var matches = Directory.EnumerateFiles(dir, fileNameOnly, SearchOption.AllDirectories).Take(1);
-                    var match = matches.FirstOrDefault();
-                    if (!string.IsNullOrEmpty(match))
                     {
-                        return Path.GetFullPath(match);
+                        string full = Path.GetFullPath(target);
+                        _includePathCache[cacheKey] = full;
+                        return full;
                     }
                 }
                 catch
@@ -124,6 +132,7 @@ namespace LazyAssist.Core.Services
                 }
             }
 
+            _includePathCache[cacheKey] = null;
             return null;
         }
 
@@ -370,12 +379,16 @@ namespace LazyAssist.Core.Services
             bool isHeader = HeaderCppSwitcher.IsHeaderFile(filePath);
             return kind switch
             {
+                SymbolKind.Variable when isHeader => 1,
+                SymbolKind.Field when isHeader => 1,
                 SymbolKind.FunctionDeclaration when isHeader => 1,
-                SymbolKind.Class => 2,
-                SymbolKind.Struct => 3,
-                SymbolKind.Interface => 4,
-                SymbolKind.FunctionDeclaration => 5,
-                SymbolKind.FunctionDefinition => 6,
+                SymbolKind.Variable => 2,
+                SymbolKind.Field => 2,
+                SymbolKind.Class => 3,
+                SymbolKind.Struct => 4,
+                SymbolKind.Interface => 5,
+                SymbolKind.FunctionDeclaration => 6,
+                SymbolKind.FunctionDefinition => 7,
                 _ => 10
             };
         }
@@ -386,10 +399,14 @@ namespace LazyAssist.Core.Services
             return kind switch
             {
                 SymbolKind.FunctionDefinition when isSource => 1,
+                SymbolKind.Variable when isSource => 1,
+                SymbolKind.Field when isSource => 1,
                 SymbolKind.FunctionDefinition => 2,
-                SymbolKind.Class => 3,
-                SymbolKind.Struct => 4,
-                SymbolKind.FunctionDeclaration => 5,
+                SymbolKind.Variable => 3,
+                SymbolKind.Field => 3,
+                SymbolKind.Class => 4,
+                SymbolKind.Struct => 5,
+                SymbolKind.FunctionDeclaration => 6,
                 _ => 10
             };
         }

@@ -32,6 +32,10 @@ namespace LazyAssist.Core.Parser
             @"^\s*#\s*define\s+(?<name>[\w]+)\b(?:\((?<args>[^)]*)\))?",
             RegexOptions.Compiled);
 
+        private static readonly Regex VariableDeclarationRegex = new Regex(
+            @"^\s*(?:const\s+|static\s+|constexpr\s+|volatile\s+|extern\s+|mutable\s+)*(?:[\w:\*&<>]+\s+)+(?<name>[a-zA-Z_]\w*)\s*(?:=\s*[^;]+)?;",
+            RegexOptions.Compiled);
+
         private static readonly Regex IncludeRegex = new Regex(
             @"^\s*#\s*include\s*[<""](?<file>[^>""]+)[>""]",
             RegexOptions.Compiled);
@@ -189,6 +193,27 @@ namespace LazyAssist.Core.Parser
                             Kind = SymbolKind.FunctionDeclaration,
                             Signature = $"({args})",
                             Scope = GetCurrentScope(scopeStack)
+                        });
+                        continue;
+                    }
+                }
+
+                var varMatch = VariableDeclarationRegex.Match(line);
+                if (varMatch.Success)
+                {
+                    var varName = varMatch.Groups["name"].Value;
+                    if (!IsReservedKeyword(varName) && !line.StartsWith("return ") && !line.StartsWith("typedef "))
+                    {
+                        string currentScope = GetCurrentScope(scopeStack);
+                        symbols.Add(new SymbolItem
+                        {
+                            Name = varName,
+                            FilePath = filePath,
+                            LineNumber = lineNumber,
+                            ColumnNumber = varMatch.Index + 1,
+                            Kind = string.IsNullOrEmpty(currentScope) ? SymbolKind.Variable : SymbolKind.Field,
+                            Signature = line,
+                            Scope = currentScope
                         });
                         continue;
                     }

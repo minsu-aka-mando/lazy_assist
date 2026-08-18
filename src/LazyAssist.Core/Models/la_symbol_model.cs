@@ -13,7 +13,9 @@ namespace LazyAssist.Core.Models
         Interface = 7,
         Enum = 8,
         Record = 9,
-        Property = 10
+        Property = 10,
+        Variable = 11,
+        Field = 12
     }
 
     public class SymbolItem

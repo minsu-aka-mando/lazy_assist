@@ -89,6 +89,12 @@ namespace LazyAssist.VsExtension.Commands
                     sel.MoveToLineAndOffset(line, col, Extend: false);
                 }
             }
+            else
+            {
+                // Notify user via Status Bar
+                var statusBar = Package.GetGlobalService(typeof(SVsStatusbar)) as IVsStatusbar;
+                statusBar?.SetText($"LazyAssist: Implementation for '{selectedWord}' not found in database (Indexing in background...)");
+            }
         }
 
         private static string GetScopedWordAtColumn(string line, int column)

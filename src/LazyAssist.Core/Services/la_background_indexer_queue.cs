@@ -27,6 +27,15 @@ namespace LazyAssist.Core.Services
         private readonly HashSet<string> _enqueuedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         public event Action<string, bool, double, int>? OnFileProcessed;
+        public event Action<int, int, string>? OnProgressChanged; // processed, total, currentFileName
+
+        private int _totalEnqueued = 0;
+        private int _processedCount = 0;
+
+        public int TotalEnqueued => _totalEnqueued;
+        public int ProcessedCount => _processedCount;
+        public int QueueCount => _highPriorityQueue.Count + _normalQueue.Count;
+        public bool IsIndexing => QueueCount > 0;
 
         public BackgroundIndexerQueue(SymbolIndexerService indexerService, ProfilerService profiler)
         {
@@ -44,13 +53,12 @@ namespace LazyAssist.Core.Services
                 TaskScheduler.Default);
         }
 
-        public int QueueCount => _highPriorityQueue.Count + _normalQueue.Count;
-
         public void EnqueueHighPriorityFile(string filePath, string? content = null, bool force = false, bool resolveIncludes = true)
         {
             if (string.IsNullOrWhiteSpace(filePath))
                 return;
 
+            Interlocked.Increment(ref _totalEnqueued);
             _highPriorityQueue.Add(new IndexWorkItem
             {
                 FilePath = filePath,
@@ -59,6 +67,7 @@ namespace LazyAssist.Core.Services
                 IsHighPriority = true,
                 ResolveIncludes = resolveIncludes
             });
+            OnProgressChanged?.Invoke(_processedCount, _totalEnqueued, Path.GetFileName(filePath));
         }
 
         public void EnqueueFile(string filePath, string? content = null, bool force = false, bool resolveIncludes = false)
@@ -66,6 +75,7 @@ namespace LazyAssist.Core.Services
             if (string.IsNullOrWhiteSpace(filePath))
                 return;
 
+            Interlocked.Increment(ref _totalEnqueued);
             _normalQueue.Add(new IndexWorkItem
             {
                 FilePath = filePath,
@@ -74,6 +84,7 @@ namespace LazyAssist.Core.Services
                 IsHighPriority = false,
                 ResolveIncludes = resolveIncludes
             });
+            OnProgressChanged?.Invoke(_processedCount, _totalEnqueued, Path.GetFileName(filePath));
         }
 
         public void EnqueueDirectory(string directoryPath)
@@ -115,21 +126,26 @@ namespace LazyAssist.Core.Services
                         var handles = new[] { _highPriorityQueue, _normalQueue };
                         int index = BlockingCollection<IndexWorkItem>.TakeFromAny(handles, out item, _cts.Token);
                         if (index < 0 || item == null)
-                            break;
+                            continue;
                     }
 
                     if (item != null)
                     {
                         try
                         {
+                            string fileName = Path.GetFileName(item.FilePath);
+                            OnProgressChanged?.Invoke(_processedCount, _totalEnqueued, fileName);
+
                             sw.Restart();
                             bool parsed = _indexerService.IndexFile(item.FilePath, item.Content, item.Force, out int symbolCount);
                             sw.Stop();
 
+                            Interlocked.Increment(ref _processedCount);
                             double elapsedMs = sw.Elapsed.TotalMilliseconds;
                             _profiler.RecordParse(elapsedMs, symbolCount, skippedByCache: !parsed);
 
                             OnFileProcessed?.Invoke(item.FilePath, parsed, elapsedMs, symbolCount);
+                            OnProgressChanged?.Invoke(_processedCount, _totalEnqueued, fileName);
 
                             // Cascading external include files indexing
                             if (item.ResolveIncludes)

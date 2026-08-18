@@ -25,6 +25,10 @@ namespace LazyAssist.Core.Parser
             @"^\s*(?:\[[^\]]+\]\s*)*(?:public|protected|internal|private|static|virtual|override|\s)*(?:[\w\.<>\?\*\[\]]+?\s+)+(?<name>[\w]+)\s*\{\s*(?:get|set|init)",
             RegexOptions.Compiled);
 
+        private static readonly Regex FieldRegex = new Regex(
+            @"^\s*(?:\[[^\]]+\]\s*)*(?:public|protected|internal|private|static|readonly|volatile|const|\s)*(?:[\w\.<>\?\*\[\]]+?\s+)+(?<name>[a-zA-Z_]\w*)\s*(?:=\s*[^;]+)?;",
+            RegexOptions.Compiled);
+
         public List<SymbolItem> Parse(string filePath, string content)
         {
             var symbols = new List<SymbolItem>();
@@ -131,6 +135,26 @@ namespace LazyAssist.Core.Parser
                             ColumnNumber = methodMatch.Index + 1,
                             Kind = isDeclaration ? SymbolKind.FunctionDeclaration : SymbolKind.FunctionDefinition,
                             Signature = $"({args})",
+                            Scope = GetCurrentScope(scopeStack)
+                        });
+                        continue;
+                    }
+                }
+
+                var fieldMatch = FieldRegex.Match(line);
+                if (fieldMatch.Success)
+                {
+                    var fieldName = fieldMatch.Groups["name"].Value;
+                    if (!IsReservedKeyword(fieldName) && !line.StartsWith("return ") && !line.StartsWith("using "))
+                    {
+                        symbols.Add(new SymbolItem
+                        {
+                            Name = fieldName,
+                            FilePath = filePath,
+                            LineNumber = lineNumber,
+                            ColumnNumber = fieldMatch.Index + 1,
+                            Kind = SymbolKind.Field,
+                            Signature = line,
                             Scope = GetCurrentScope(scopeStack)
                         });
                         continue;

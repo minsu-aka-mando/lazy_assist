@@ -171,6 +171,11 @@ namespace LazyAssist.VsExtension
                 }
             };
 
+            _backgroundQueue.OnProgressChanged += (processed, total, currentFile) =>
+            {
+                UpdateStatusBarProgress(processed, total, currentFile);
+            };
+
             OutputLog($"Symbol Database initialized for Solution: '{dbPath}'");
 
             // Trigger background solution indexing on a separate thread
@@ -178,6 +183,33 @@ namespace LazyAssist.VsExtension
             {
                 _backgroundQueue.EnqueueDirectory(solutionDir);
             }
+        }
+
+        private void UpdateStatusBarProgress(int processed, int total, string currentFile)
+        {
+            _ = JoinableTaskFactory.RunAsync(async () =>
+            {
+                await JoinableTaskFactory.SwitchToMainThreadAsync();
+                try
+                {
+                    var statusBar = await GetServiceAsync(typeof(SVsStatusbar)) as IVsStatusbar;
+                    if (statusBar != null)
+                    {
+                        if (_backgroundQueue != null && _backgroundQueue.QueueCount > 0)
+                        {
+                            string text = $"LazyAssist: Indexing symbols ({processed}/{total}) - {currentFile}...";
+                            statusBar.SetText(text);
+                        }
+                        else
+                        {
+                            statusBar.SetText($"LazyAssist: Ready ({processed} files indexed)");
+                        }
+                    }
+                }
+                catch
+                {
+                }
+            });
         }
 
         private void OutputLog(string message)
