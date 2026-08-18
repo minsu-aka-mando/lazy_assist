@@ -1,84 +1,130 @@
-# LazyAssist - Visual Studio Productivity Extension
+# LazyAssist 🚀
 
-Visual Studio Assist 스타일의 C/C++ 및 C# 개발 생산성 향상 확장 플러그인(VSIX)입니다.  
-고성능 심볼 인덱싱 및 로컬 SQLite 데이터베이스를 기반으로 빠른 소스 코드 탐색과 파일 전환 기능을 제공합니다.
+[![Visual Studio 2022](https://img.shields.io/badge/Visual%20Studio-2022%20%2F%20v17.0+-5C2D91.svg?logo=visualstudio)](https://visualstudio.microsoft.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20(x64)-blue.svg)]()
 
----
-
-## 🚀 주요 기능 (Features)
-
-1. **Header <-> CPP 페어 파일 신속 전환 (`Alt + O`)**
-   - 동일 이름의 `.h`/`.hpp` <-> `.cpp`/`.c` 파일 간 탐색
-   - `include/`, `src/` 등 상대 경로 구조 자동 탐색 및 이동
-
-2. **정의로 이동 (Go to Definition, `Alt + G`)**
-   - C/C++ 및 C# 코드 내 함수, 메서드, 클래스, 구조체, 프로퍼티, 매크로의 정의 위치로 이동
-   - 편집기 우클릭 컨텍스트 메뉴에서도 지원
-
-3. **구현으로 이동 (Go to Implementation, `Alt + I`)**
-   - C# 인터페이스(`interface`) 및 추상 메서드의 실제 구현체(`class` 내 메서드 정의)로 즉시 이동
-
-4. **비동기 백그라운드 스레드 DB 인덱싱 (Non-blocking Async Indexing)**
-   - 파일 저장(`Ctrl + S`) 및 솔루션 로드 시 UI 스레드 메인 렌더링을 방해하지 않고 **별도 백그라운드 큐 스레드**에서 파싱 및 DB 입출력 수행
-
-5. **실시간 프로파일링 & 성능 진단 (Profiling Metrics)**
-   - 파싱 소요 시간(ms), 캐시 적중률(MD5 해시 스킵 카운트), 쿼리 응답 속도 및 인덱싱된 총 심볼 수 실시간 수집
-   - Visual Studio 출력 창 (**Output > LazyAssist Diagnostics**)에서 프로파일링 로그 실시간 확인 가능
+> **A high-performance, lightweight Visual Studio extension for C/C++ & C# featuring SQLite-backed instant symbol navigation, header/source toggling, and asynchronous background indexing.**  
+> *(SQLite 기반의 초고속 심볼 탐색, 헤더/소스 즉시 전환, 멀티스레드 백그라운드 인덱싱을 제공하는 Visual Studio C/C++ & C# 개발 생산성 확장 플러그인)*
 
 ---
 
-## ⌨️ 단축키 및 명령 (Shortcuts)
-
-| 기능 | 단축키 | 메뉴 위치 |
-| :--- | :--- | :--- |
-| **Header <-> Source 전환** | `Alt + O` | Tools > LazyAssist: Toggle Header/CPP, 우클릭 메뉴 |
-| **정의로 이동 (Go to Definition)** | `Alt + G` | Tools > LazyAssist: Go to Definition, 우클릭 메뉴 |
-| **구현으로 이동 (Go to Implementation)** | `Alt + I` | Tools > LazyAssist: Go to Implementation, 우클릭 메뉴 |
+[English](#-english) | [한국어](#-한국어)
 
 ---
 
-## 🛠️ 설치 방법 (Installation Guide)
+## 🌐 English
 
-### 방법 1: VSIX 확장 파일로 직접 설치 (사용자 권장)
+### ✨ Key Features
 
-1. **VSIX 빌드**:
-   - Visual Studio 2022에서 `LazyAssist.sln` 솔루션을 엽니다.
-   - 상단 구성 메뉴를 **Release**로 변경한 후, `LazyAssist.VsExtension` 프로젝트를 마우스 우클릭하여 **[빌드]**를 선택합니다.
-2. **설치 파일 위치 확인**:
-   - 아래 경로에 생성된 `LazyAssist.VsExtension.vsix` 파일(또는 `.vsix` 패키지)을 확인합니다:
-     ```text
-     f:\projects\lazyassist\src\LazyAssist.VsExtension\bin\Release\net48\LazyAssist.VsExtension.vsix
-     ```
-3. **VSIX Installer 실행**:
-   - 열려 있는 모든 Visual Studio 2022 인스턴스를 종료합니다.
-   - `LazyAssist.VsExtension.vsix` 파일 탐색기에서 더블 클릭하여 **VSIX Installer**를 실행하고 **[Modify / Install]**을 클릭합니다.
-4. **설치 완료 후 실행**:
-   - Visual Studio 2022를 실행하면 메뉴 및 편집기 우클릭 메뉴에 LazyAssist 기능이 활성화됩니다.
-5. **확장 활성화**: Visual Studio에서 **도구 > 확장 및 업데이트**(Extensions > Manage Extensions) 로 이동하여 **LazyAssist** 를 찾아 **활성화** 합니다.
+- **⚡ Instant Symbol Navigation & Jump**
+  - **Go to Definition (`Alt + G`)**: Jump directly to function declarations, classes, structs, interfaces, and namespaces.
+  - **Go to Implementation (`Alt + I`)**: Navigate straight to function bodies and concrete definitions.
+  - **Scoped Symbol Support**: Intelligently handles C++ scope operators (`::`), resolving base classes (e.g., `CFormView::Dump`) and method chains (e.g., `CameraManager::Inst().Move()`).
 
----
+- **🔄 Header / Source Toggle (`Alt + O`)**
+  - Instantly switch between corresponding `.h`/`.hpp` and `.cpp`/`.c` files with a single keystroke.
 
-### 방법 2: 개발 및 디버깅 모드로 실행 (개발자 권장)
+- **🗂️ Per-Solution Isolated SQLite Database**
+  - Automatically initializes and manages a dedicated `lazyassist.db` under each solution folder.
+  - Includes automated schema version checking (`PRAGMA user_version`) and clean recreation upon upgrades.
 
-1. Visual Studio 2022에서 `LazyAssist.sln`을 엽니다.
-2. `LazyAssist.VsExtension` 프로젝트를 **[시작 프로젝트로 설정]**합니다.
-3. `F5` 키를 누르면 **Visual Studio Experimental Instance** (디버깅용 가상 인스턴스)가 실행되어 바로 기능을 테스트할 수 있습니다.
+- **🧵 Non-Blocking Dual-Priority Background Indexer**
+  - **High-Priority Channel**: Automatically prioritizes active opened files and real-time edits (`1.5s` debounced).
+  - **On-Demand Include Resolution**: Parses `#include <...>` / `#include "..."` directives to automatically discover and index external SDK headers (MFC, Windows SDK, third-party libraries).
+  - **MD5 Content Hashing**: Skips unchanged files to eliminate redundant I/O and minimize CPU usage.
 
----
+- **🎨 Clean Toolbar & Customizable Keybindings**
+  - Dedicated modern 16x16 pixel-perfect icons on the Visual Studio toolbar.
+  - Full integration with **Tools -> Options -> Environment -> Keyboard** via canonical command names (`LazyAssist.GoToDefinition`, `LazyAssist.GoToImplementation`, `LazyAssist.ToggleHeaderCpp`).
 
-## 📂 저장소 및 인덱스 구조
-
-- **데이터베이스 위치**:  
-  솔루션을 열면 솔루션 루트 경로에 `lazyassist.db` (SQLite 파일)가 자동 생성되어 모든 심볼 인덱스가 관리됩니다.
-- **지원 파일 확장자**:  
-  - C/C++: `.h`, `.hpp`, `.hxx`, `.hh`, `.inl`, `.cpp`, `.c`, `.cc`, `.cxx`
-  - C#: `.cs`
+- **📊 Built-in Diagnostics & Profiling**
+  - Real-time indexing duration, symbol counts, and query metrics logged directly to the `LazyAssist Diagnostics` output pane.
 
 ---
 
-## 🧪 테스트 실행 방법
+### ⌨️ Default Shortcuts
+
+| Command | Default Shortcut | Description |
+| :--- | :---: | :--- |
+| **Go to Definition** | `Alt + G` | Jump to symbol declaration / class definition |
+| **Go to Implementation** | `Alt + I` | Jump to function definition body |
+| **Toggle Header/CPP** | `Alt + O` | Switch between header and implementation files |
+
+*(All shortcuts can be customized in `Tools > Options > Environment > Keyboard`)*
+
+---
+
+### 🛠️ Installation & Build
+
+#### Method 1: Install VSIX Package
+1. Build the solution in **Release** mode (`LazyAssist.VsExtension`).
+2. Double-click the generated `.vsix` file:
+   ```text
+   src\LazyAssist.VsExtension\bin\Release\net48\LazyAssist.VsExtension.vsix
+   ```
+3. Follow the VSIX Installer prompts and restart Visual Studio.
+
+#### Method 2: Debug with Experimental Instance
+1. Open `LazyAssist.slnx` or `LazyAssist.sln` in Visual Studio 2022+.
+2. Set `LazyAssist.VsExtension` as the StartUp Project.
+3. Press **`F5`** to launch the Visual Studio Experimental Instance.
+
+---
+
+### 🧪 Running Tests
 
 ```bash
-# 전체 솔루션 단위 테스트 실행
 dotnet test
 ```
+
+---
+
+## 🇰🇷 한국어
+
+### ✨ 주요 기능
+
+- **⚡ 초고속 심볼 탐색 및 정의/구현 이동**
+  - **정의로 이동 (`Alt + G`)**: 함수 선언부, 클래스, 구조체, 인터페이스, 네임스페이스 위치로 즉시 점프합니다.
+  - **구현으로 이동 (`Alt + I`)**: 실제 함수의 본문 코드(Body) 구현부로 곧바로 이동합니다.
+  - **스코프 연산자(`::`) 지능형 인식**: `CFormView::Dump`와 같은 기저 클래스 호출이나 `CameraManager::Inst().Move()` 같은 체이닝 코드에서도 커서 위치를 정확히 판별하여 올바른 심볼로 이동합니다.
+
+- **🔄 헤더 / 소스 파일 페어 즉시 전환 (`Alt + O`)**
+  - 단축키 하나로 현재 파일과 매칭되는 `.h`/`.hpp` ↔ `.cpp`/`.c` 파일을 빠르게 전환합니다.
+
+- **🗂️ 솔루션 폴더별 독립 SQLite DB 자동 관리**
+  - 솔루션이 열릴 때 해당 솔루션 루트 디렉토리에 전용 `lazyassist.db`를 자동으로 생성하고 연결합니다.
+  - 스키마 버전 검사(`PRAGMA user_version`)를 통해 DB 스키마가 변경되면 자동으로 클린 재생성하여 호환성 오류를 원천 차단합니다.
+
+- **🧵 듀얼 우선순위 비차단 백그라운드 인덱서**
+  - **우선순위 큐 (High-Priority Queue)**: 사용자가 에디터에서 열어둔 파일 및 실시간 수정 사항(1.5초 디바운싱)을 최우선으로 분석합니다.
+  - **`#include` 전처리기 온디맨드 추적**: 소스 코드에서 인클루드하는 외부 SDK 헤더(MFC, Windows SDK, 외부 서드파티 라이브러리)를 자동 추적하여 솔루션 DB에 연쇄 인덱싱합니다.
+  - **MD5 해시 캐시**: 변경되지 않은 파일은 파싱을 건너뛰어 CPU 점유율과 디스크 I/O를 최소화합니다.
+
+- **🎨 깔끔한 툴바 아이콘 및 단축키 사용자 커스터마이징**
+  - 16x16 전용 툴바 아이콘 제공 (도구 모음 텍스트 없는 깔끔한 아이콘 UI).
+  - Visual Studio 표준 설정인 **`도구 -> 옵션 -> 환경 -> 키보드`**에서 `LazyAssist` 명령 검색 후 원하는 단축키로 자유롭게 재할당 가능.
+
+- **📊 프로파일링 및 진단 출력 창**
+  - Visual Studio 출력 창(**Output > LazyAssist Diagnostics**)을 통해 총 파싱 시간, 추출 심볼 수, 캐시 적중 여부를 실시간으로 모니터링할 수 있습니다.
+
+---
+
+### ⌨️ 기본 단축키
+
+| 명령 | 기본 단축키 | 설명 |
+| :--- | :---: | :--- |
+| **Go to Definition** | `Alt + G` | 심볼 선언부 / 클래스 정의 위치로 이동 |
+| **Go to Implementation** | `Alt + I` | 함수 구현부 본문(Body)으로 이동 |
+| **Toggle Header/CPP** | `Alt + O` | 헤더 파일과 소스 파일 간 즉시 전환 |
+
+*(모든 단축키는 Visual Studio `도구 > 옵션 > 환경 > 키보드` 메뉴에서 자유롭게 변경할 수 있습니다.)*
+
+---
+
+## 🛠️ 기술 스택 (Tech Stack)
+
+- **Target IDE**: Visual Studio 2022+ (64-bit VSSDK)
+- **Languages & Frameworks**: C# (.NET Framework 4.8 / .NET Standard 2.0 / .NET 8.0)
+- **Database**: SQLite (`Microsoft.Data.Sqlite`, `SQLitePCLRaw`)
+- **Testing**: xUnit, FluentAssertions, Moq
