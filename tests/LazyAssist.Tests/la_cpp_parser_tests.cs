@@ -70,5 +70,41 @@ namespace LazyAssist.Tests
             Assert.NotNull(str);
             Assert.Equal(SymbolKind.Struct, str.Kind);
         }
+
+        [Fact]
+        public void Parse_MultiLineFunctionDefinition_ExtractsAsFunctionDefinition()
+        {
+            string code = @"
+                void Player::Move(float speed)
+                {
+                    m_speed = speed;
+                }
+
+                Player::Player(int id)
+                    : m_id(id)
+                {
+                }
+
+                int ComputeTotal(int count)
+                {
+                    return count * 10;
+                }
+            ";
+
+            var symbols = _parser.Parse("Player.cpp", code);
+
+            var moveDef = symbols.FirstOrDefault(s => s.Name == "Move");
+            Assert.NotNull(moveDef);
+            Assert.Equal(SymbolKind.FunctionDefinition, moveDef.Kind);
+            Assert.Equal("Player", moveDef.Scope);
+
+            var ctorDef = symbols.FirstOrDefault(s => s.Name == "Player" && s.Kind == SymbolKind.FunctionDefinition);
+            Assert.NotNull(ctorDef);
+            Assert.Equal("Player", ctorDef.Scope);
+
+            var computeDef = symbols.FirstOrDefault(s => s.Name == "ComputeTotal");
+            Assert.NotNull(computeDef);
+            Assert.Equal(SymbolKind.FunctionDefinition, computeDef.Kind);
+        }
     }
 }

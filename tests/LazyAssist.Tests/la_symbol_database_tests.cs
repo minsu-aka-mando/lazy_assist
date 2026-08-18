@@ -96,5 +96,37 @@ namespace LazyAssist.Tests
             Assert.NotNull(definition);
             Assert.Equal("TestFunc", definition.Name);
         }
+
+        [Fact]
+        public void FindImplementation_PrefersCppDefinitionOverHeaderDeclaration()
+        {
+            string headerFile = @"C:\src\Widget.h";
+            string headerCode = @"
+                class Widget {
+                public:
+                    void Render();
+                };
+            ";
+
+            string cppFile = @"C:\src\Widget.cpp";
+            string cppCode = @"
+                #include ""Widget.h""
+
+                void Widget::Render()
+                {
+                    // draw
+                }
+            ";
+
+            _service.IndexFile(headerFile, headerCode);
+            _service.IndexFile(cppFile, cppCode);
+
+            // Searching from header file should jump to .cpp implementation!
+            var impl = _service.FindImplementation("Render", headerFile);
+            Assert.NotNull(impl);
+            Assert.Equal(cppFile, impl.FilePath);
+            Assert.Equal(SymbolKind.FunctionDefinition, impl.Kind);
+            Assert.Equal("Widget", impl.Scope);
+        }
     }
 }

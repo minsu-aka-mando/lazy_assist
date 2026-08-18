@@ -3,21 +3,20 @@ using System.Collections.Generic;
 using System.Text;
 using System.Text.RegularExpressions;
 using LazyAssist.Core.Models;
+using LazyAssist.Core.Services;
 
 namespace LazyAssist.Core.Parser
 {
     public class CppParser
     {
-        private static readonly Regex MethodDefinitionRegex = new Regex(
-            @"^\s*(?:[\w:\*&<>\s]+?\s+)?(?<scope>[\w:]+)::(?<name>~?[\w]+)\s*\((?<args>[^)]*)\)\s*(?:const|override|final|noexcept)?\s*(?:const|override|final|noexcept\([^)]*\))*\s*(?:->\s*[\w:\*&<>]+)?\s*\{",
+        // Class member method definition (e.g. void ClassName::MethodName(args) or ClassName::ClassName(args))
+        private static readonly Regex MethodHeaderRegex = new Regex(
+            @"^\s*(?:(?:virtual|static|inline|explicit|constexpr|friend)\s+)*(?:[\w:\*&<>\s]+?\s+)?(?<scope>[\w:]+)::(?<name>~?[\w]+)\s*\((?<args>[^)]*)\)\s*(?:const|override|final|noexcept)?\s*(?:const|override|final|noexcept\([^)]*\))*\s*(?:->\s*[\w:\*&<>]+)?\s*(?::\s*.*)?(?<hasBrace>\{)?(?<hasSemi>;)?$",
             RegexOptions.Compiled);
 
-        private static readonly Regex FunctionDefinitionRegex = new Regex(
-            @"^\s*(?:inline\s+|static\s+|constexpr\s+)?(?:[\w:\*&<>]+\s+)+(?<name>~?[\w]+)\s*\((?<args>[^)]*)\)\s*(?:const|override|final|noexcept)?\s*(?:const|override|final|noexcept\([^)]*\))*\s*(?:->\s*[\w:\*&<>]+)?\s*\{",
-            RegexOptions.Compiled);
-
-        private static readonly Regex FunctionDeclarationRegex = new Regex(
-            @"^\s*(?:virtual\s+|static\s+|inline\s+|explicit\s+)*(?:[\w:\*&<>]+\s+)+(?<name>~?[\w]+)\s*\((?<args>[^)]*)\)\s*(?:const|override|final|noexcept)?\s*(?:=\s*0|;)",
+        // Global / Namespace function signature
+        private static readonly Regex FunctionHeaderRegex = new Regex(
+            @"^\s*(?:(?:virtual|static|inline|explicit|constexpr|friend)\s+)*(?:[\w:\*&<>]+\s+)+(?<name>~?[\w]+)\s*\((?<args>[^)]*)\)\s*(?:const|override|final|noexcept)?\s*(?:const|override|final|noexcept\([^)]*\))*\s*(?:->\s*[\w:\*&<>]+)?\s*(?<hasBrace>\{)?(?<hasSemi>;)?$",
             RegexOptions.Compiled);
 
         private static readonly Regex ClassStructRegex = new Regex(
@@ -71,16 +70,23 @@ namespace LazyAssist.Core.Parser
             if (string.IsNullOrWhiteSpace(content))
                 return symbols;
 
+            bool isSourceFile = HeaderCppSwitcher.IsSourceFile(filePath);
             var lines = content.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
             bool inMultiLineComment = false;
             var scopeStack = new Stack<string>();
 
+            // Pre-clean lines to enable multi-line lookahead for '{'
+            var cleanedLines = new string[lines.Length];
+            bool tempComment = false;
+            for (int k = 0; k < lines.Length; k++)
+            {
+                cleanedLines[k] = CleanLine(lines[k], ref tempComment).Trim();
+            }
+
             for (int i = 0; i < lines.Length; i++)
             {
                 int lineNumber = i + 1;
-                string rawLine = lines[i];
-
-                string line = CleanLine(rawLine, ref inMultiLineComment).Trim();
+                string line = cleanedLines[i];
                 if (string.IsNullOrWhiteSpace(line))
                     continue;
 
@@ -136,61 +142,52 @@ namespace LazyAssist.Core.Parser
                     continue;
                 }
 
-                var methodDefMatch = MethodDefinitionRegex.Match(line);
-                if (methodDefMatch.Success)
+                // 1. Check Class::Method pattern
+                var methodMatch = MethodHeaderRegex.Match(line);
+                if (methodMatch.Success)
                 {
-                    var scopeName = methodDefMatch.Groups["scope"].Value;
-                    var funcName = methodDefMatch.Groups["name"].Value;
-                    var args = methodDefMatch.Groups["args"].Value;
+                    var scopeName = methodMatch.Groups["scope"].Value;
+                    var funcName = methodMatch.Groups["name"].Value;
+                    var args = methodMatch.Groups["args"].Value;
+                    bool hasBrace = methodMatch.Groups["hasBrace"].Success;
+                    bool hasSemi = methodMatch.Groups["hasSemi"].Success || line.EndsWith(";");
+
+                    // In C++, ClassName::MethodName in .cpp or with { or followed by { is always a FunctionDefinition (Implementation)
+                    bool isDefinition = hasBrace || isSourceFile || (!hasSemi && HasOpeningBraceNext(cleanedLines, i + 1));
 
                     symbols.Add(new SymbolItem
                     {
                         Name = funcName,
                         FilePath = filePath,
                         LineNumber = lineNumber,
-                        ColumnNumber = methodDefMatch.Index + 1,
-                        Kind = SymbolKind.FunctionDefinition,
+                        ColumnNumber = methodMatch.Index + 1,
+                        Kind = isDefinition ? SymbolKind.FunctionDefinition : SymbolKind.FunctionDeclaration,
                         Signature = $"({args})",
                         Scope = CombineScope(GetCurrentScope(scopeStack), scopeName)
                     });
                     continue;
                 }
 
-                var funcDefMatch = FunctionDefinitionRegex.Match(line);
-                if (funcDefMatch.Success)
+                // 2. Check general function signature
+                var funcMatch = FunctionHeaderRegex.Match(line);
+                if (funcMatch.Success)
                 {
-                    var funcName = funcDefMatch.Groups["name"].Value;
+                    var funcName = funcMatch.Groups["name"].Value;
                     if (!IsReservedKeyword(funcName))
                     {
-                        var args = funcDefMatch.Groups["args"].Value;
-                        symbols.Add(new SymbolItem
-                        {
-                            Name = funcName,
-                            FilePath = filePath,
-                            LineNumber = lineNumber,
-                            ColumnNumber = funcDefMatch.Index + 1,
-                            Kind = SymbolKind.FunctionDefinition,
-                            Signature = $"({args})",
-                            Scope = GetCurrentScope(scopeStack)
-                        });
-                        continue;
-                    }
-                }
+                        var args = funcMatch.Groups["args"].Value;
+                        bool hasBrace = funcMatch.Groups["hasBrace"].Success;
+                        bool hasSemi = funcMatch.Groups["hasSemi"].Success || line.EndsWith(";") || line.Contains("= 0");
 
-                var funcDeclMatch = FunctionDeclarationRegex.Match(line);
-                if (funcDeclMatch.Success)
-                {
-                    var funcName = funcDeclMatch.Groups["name"].Value;
-                    if (!IsReservedKeyword(funcName))
-                    {
-                        var args = funcDeclMatch.Groups["args"].Value;
+                        bool isDefinition = hasBrace || (!hasSemi && HasOpeningBraceNext(cleanedLines, i + 1));
+
                         symbols.Add(new SymbolItem
                         {
                             Name = funcName,
                             FilePath = filePath,
                             LineNumber = lineNumber,
-                            ColumnNumber = funcDeclMatch.Index + 1,
-                            Kind = SymbolKind.FunctionDeclaration,
+                            ColumnNumber = funcMatch.Index + 1,
+                            Kind = isDefinition ? SymbolKind.FunctionDefinition : SymbolKind.FunctionDeclaration,
                             Signature = $"({args})",
                             Scope = GetCurrentScope(scopeStack)
                         });
@@ -221,6 +218,22 @@ namespace LazyAssist.Core.Parser
             }
 
             return symbols;
+        }
+
+        private static bool HasOpeningBraceNext(string[] cleanedLines, int startIndex)
+        {
+            for (int i = startIndex; i < Math.Min(cleanedLines.Length, startIndex + 15); i++)
+            {
+                string next = cleanedLines[i];
+                if (string.IsNullOrWhiteSpace(next)) continue;
+
+                if (next.StartsWith("{") || next.Contains("{"))
+                    return true;
+
+                if (next.EndsWith(";") || next.Contains(";"))
+                    return false;
+            }
+            return false;
         }
 
         private static string CleanLine(string line, ref bool inMultiLineComment)

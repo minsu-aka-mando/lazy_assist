@@ -344,13 +344,11 @@ namespace LazyAssist.Core.Services
                 candidates = otherCandidates;
             }
 
-            // Filter/prefer actual definitions (FunctionDefinition / Class / Struct) over interface declarations
-            var concreteImpls = candidates
-                .Where(s => s.Kind == SymbolKind.FunctionDefinition || s.Kind == SymbolKind.Class || s.Kind == SymbolKind.Struct)
+            // 1. Give highest priority to actual FunctionDefinition in source files (.cpp/.c)
+            var funcDefs = candidates
+                .Where(s => s.Kind == SymbolKind.FunctionDefinition)
                 .OrderBy(s => GetImplementationPriority(s.Kind, s.FilePath))
                 .ToList();
-
-            var implementations = concreteImpls.Count > 0 ? concreteImpls : candidates.OrderBy(s => GetImplementationPriority(s.Kind, s.FilePath)).ToList();
 
             SymbolItem? result = null;
 
@@ -358,16 +356,27 @@ namespace LazyAssist.Core.Services
             {
                 var counterpart = _switcher.GetCounterpartFilePath(currentFilePath!);
 
-                var localMatch = implementations.FirstOrDefault(s =>
-                    string.Equals(s.FilePath, counterpart, StringComparison.OrdinalIgnoreCase));
-
-                if (localMatch != null)
+                // Priority 1: FunctionDefinition in the counterpart (.cpp) file
+                if (funcDefs.Count > 0 && !string.IsNullOrEmpty(counterpart))
                 {
-                    result = localMatch;
+                    result = funcDefs.FirstOrDefault(s => string.Equals(s.FilePath, counterpart, StringComparison.OrdinalIgnoreCase));
+                }
+
+                // Priority 2: Any FunctionDefinition in a source file (.cpp)
+                result ??= funcDefs.FirstOrDefault(s => HeaderCppSwitcher.IsSourceFile(s.FilePath));
+
+                // Priority 3: Any FunctionDefinition anywhere
+                result ??= funcDefs.FirstOrDefault();
+
+                // Priority 4: Non-definition symbol in counterpart file
+                if (result == null && !string.IsNullOrEmpty(counterpart))
+                {
+                    result = candidates.FirstOrDefault(s => string.Equals(s.FilePath, counterpart, StringComparison.OrdinalIgnoreCase));
                 }
             }
 
-            result ??= implementations.First();
+            // Priority 5: Fallback to best candidate by implementation priority
+            result ??= candidates.OrderBy(s => GetImplementationPriority(s.Kind, s.FilePath)).FirstOrDefault();
 
             sw.Stop();
             _profiler.RecordQuery(sw.Elapsed.TotalMilliseconds);
