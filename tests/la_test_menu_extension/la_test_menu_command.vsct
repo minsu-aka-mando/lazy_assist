@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+
+  <Extern href="stdidcmd.h"/>
+  <Extern href="vsshlids.h"/>
+
+  <Commands package="guidTestMenuPackage">
+    <Groups>
+      <Group guid="guidTestMenuCmdSet" id="MyMenuGroup" priority="0x0600">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_TOOLS"/>
+      </Group>
+    </Groups>
+
+    <Buttons>
+      <Button guid="guidTestMenuCmdSet" id="cmdidTestMenuCommand" priority="0x0100" type="Button">
+        <Parent guid="guidTestMenuCmdSet" id="MyMenuGroup"/>
+        <Icon guid="guidVSStd97" id="cmdidGotoSymbol"/>
+        <Strings>
+          <ButtonText>Invoke Test Menu Command</ButtonText>
+        </Strings>
+      </Button>
+    </Buttons>
+  </Commands>
+
+  <Symbols>
+    <GuidSymbol name="guidTestMenuPackage" value="{a1b2c3d4-5678-90ab-cdef-111122223333}" />
+
+    <GuidSymbol name="guidTestMenuCmdSet" value="{b2c3d4e5-6789-01ab-cdef-222233334444}">
+      <IDSymbol name="MyMenuGroup" value="0x1020" />
+      <IDSymbol name="cmdidTestMenuCommand" value="0x0100" />
+    </GuidSymbol>
+  </Symbols>
+</CommandTable>

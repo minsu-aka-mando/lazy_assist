@@ -1,0 +1,42 @@
+## Visual Studio / C# / C++ Ignore rules
+
+# User-specific files
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Build results
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+build_log.txt
+
+# Visual Studio files
+.vs/
+*.vcxproj.user
+
+# Local DB & cache
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Test Results
+TestResults/
+[Tt]est[Rr]esult*/
+
+# NuGet Packages
+*.nupkg
+packages/

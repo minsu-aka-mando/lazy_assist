@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+
+  <Extern href="stdidcmd.h"/>
+  <Extern href="vsshlids.h"/>
+
+  <Commands package="guidLazyAssistPackage">
+    <Menus>
+      <Menu guid="guidLazyAssistPackageCmdSet" id="LazyAssistMenu" priority="0x0700" type="Menu">
+        <Parent guid="guidSHLMainMenu" id="IDG_VS_MM_TOOLSADDINS" />
+        <Strings>
+          <ButtonText>&amp;LazyAssist</ButtonText>
+        </Strings>
+      </Menu>
+      <Menu guid="guidLazyAssistPackageCmdSet" id="LazyAssistToolbar" priority="0x0100" type="Toolbar">
+        <Strings>
+          <ButtonText>LazyAssist</ButtonText>
+        </Strings>
+      </Menu>
+    </Menus>
+
+    <Groups>
+      <Group guid="guidLazyAssistPackageCmdSet" id="MyMenuGroup" priority="0x0600">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_TOOLS" />
+      </Group>
+      <Group guid="guidLazyAssistPackageCmdSet" id="ToolbarGroup" priority="0x0100">
+        <Parent guid="guidLazyAssistPackageCmdSet" id="LazyAssistToolbar" />
+      </Group>
+      <Group guid="guidLazyAssistPackageCmdSet" id="ContextMenuGroup" priority="0x0100">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_CODEWIN" />
+      </Group>
+    </Groups>
+
+    <Bitmaps>
+      <Bitmap guid="guidToolbarImages" href="..\Resources\ToolbarIcons.png" usedList="bmpPicToggle, bmpPicDef, bmpPicImpl" />
+    </Bitmaps>
+
+    <Buttons>
+      <Button guid="guidLazyAssistPackageCmdSet" id="cmdidToggleHeaderCpp" priority="0x0100" type="Button">
+        <Parent guid="guidLazyAssistPackageCmdSet" id="MyMenuGroup" />
+        <Icon guid="guidToolbarImages" id="bmpPicToggle" />
+        <Strings>
+          <ButtonText>Toggle Header/CPP</ButtonText>
+          <MenuText>Toggle Header/CPP</MenuText>
+          <ToolTipText>Toggle Header/CPP (Alt+O)</ToolTipText>
+          <CanonicalName>LazyAssist.ToggleHeaderCpp</CanonicalName>
+          <LocCanonicalName>LazyAssist.ToggleHeaderCpp</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidLazyAssistPackageCmdSet" id="cmdidGoToDefinition" priority="0x0200" type="Button">
+        <Parent guid="guidLazyAssistPackageCmdSet" id="MyMenuGroup" />
+        <Icon guid="guidToolbarImages" id="bmpPicDef" />
+        <Strings>
+          <ButtonText>Go to Definition</ButtonText>
+          <MenuText>Go to Definition</MenuText>
+          <ToolTipText>Go to Definition (Alt+G)</ToolTipText>
+          <CanonicalName>LazyAssist.GoToDefinition</CanonicalName>
+          <LocCanonicalName>LazyAssist.GoToDefinition</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidLazyAssistPackageCmdSet" id="cmdidGoToImplementation" priority="0x0300" type="Button">
+        <Parent guid="guidLazyAssistPackageCmdSet" id="MyMenuGroup" />
+        <Icon guid="guidToolbarImages" id="bmpPicImpl" />
+        <Strings>
+          <ButtonText>Go to Implementation</ButtonText>
+          <MenuText>Go to Implementation</MenuText>
+          <ToolTipText>Go to Implementation (Alt+I)</ToolTipText>
+          <CanonicalName>LazyAssist.GoToImplementation</CanonicalName>
+          <LocCanonicalName>LazyAssist.GoToImplementation</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidLazyAssistPackageCmdSet" id="cmdidToggleHeaderCppContext" priority="0x0101" type="Button">
+        <Parent guid="guidLazyAssistPackageCmdSet" id="ContextMenuGroup" />
+        <Icon guid="guidToolbarImages" id="bmpPicToggle" />
+        <Strings>
+          <ButtonText>Toggle Header/CPP (LazyAssist)</ButtonText>
+        </Strings>
+      </Button>
+      <Button guid="guidLazyAssistPackageCmdSet" id="cmdidGoToDefinitionContext" priority="0x0201" type="Button">
+        <Parent guid="guidLazyAssistPackageCmdSet" id="ContextMenuGroup" />
+        <Icon guid="guidToolbarImages" id="bmpPicDef" />
+        <Strings>
+          <ButtonText>Go to Definition (LazyAssist)</ButtonText>
+        </Strings>
+      </Button>
+      <Button guid="guidLazyAssistPackageCmdSet" id="cmdidGoToImplementationContext" priority="0x0301" type="Button">
+        <Parent guid="guidLazyAssistPackageCmdSet" id="ContextMenuGroup" />
+        <Icon guid="guidToolbarImages" id="bmpPicImpl" />
+        <Strings>
+          <ButtonText>Go to Implementation (LazyAssist)</ButtonText>
+        </Strings>
+      </Button>
+    </Buttons>
+  </Commands>
+
+  <CommandPlacements>
+    <CommandPlacement guid="guidLazyAssistPackageCmdSet" id="cmdidToggleHeaderCpp" priority="0x0100">
+      <Parent guid="guidLazyAssistPackageCmdSet" id="ToolbarGroup" />
+    </CommandPlacement>
+    <CommandPlacement guid="guidLazyAssistPackageCmdSet" id="cmdidGoToDefinition" priority="0x0200">
+      <Parent guid="guidLazyAssistPackageCmdSet" id="ToolbarGroup" />
+    </CommandPlacement>
+    <CommandPlacement guid="guidLazyAssistPackageCmdSet" id="cmdidGoToImplementation" priority="0x0300">
+      <Parent guid="guidLazyAssistPackageCmdSet" id="ToolbarGroup" />
+    </CommandPlacement>
+  </CommandPlacements>
+
+  <KeyBindings>
+    <KeyBinding guid="guidLazyAssistPackageCmdSet" id="cmdidToggleHeaderCpp" editor="guidVSStd97" key1="O" mod1="ALT" />
+    <KeyBinding guid="guidLazyAssistPackageCmdSet" id="cmdidGoToDefinition" editor="guidVSStd97" key1="G" mod1="ALT" />
+    <KeyBinding guid="guidLazyAssistPackageCmdSet" id="cmdidGoToImplementation" editor="guidVSStd97" key1="I" mod1="ALT" />
+  </KeyBindings>
+
+  <Symbols>
+    <GuidSymbol name="guidLazyAssistPackage" value="{7e91456a-1234-4567-89ab-cdef01234567}" />
+
+    <GuidSymbol name="guidLazyAssistPackageCmdSet" value="{c9d4b912-7e8f-4a3a-9e1b-857f12345678}">
+      <IDSymbol name="TopLevelMenuGroup" value="0x1010" />
+      <IDSymbol name="MyMenuGroup" value="0x1020" />
+      <IDSymbol name="ContextMenuGroup" value="0x1030" />
+      <IDSymbol name="LazyAssistMenu" value="0x1040" />
+      <IDSymbol name="LazyAssistToolbar" value="0x1050" />
+      <IDSymbol name="ToolbarGroup" value="0x1060" />
+      <IDSymbol name="cmdidToggleHeaderCpp" value="0x0100" />
+      <IDSymbol name="cmdidGoToDefinition" value="0x0200" />
+      <IDSymbol name="cmdidGoToImplementation" value="0x0300" />
+      <IDSymbol name="cmdidToggleHeaderCppContext" value="0x0101" />
+      <IDSymbol name="cmdidGoToDefinitionContext" value="0x0201" />
+      <IDSymbol name="cmdidGoToImplementationContext" value="0x0301" />
+    </GuidSymbol>
+
+    <GuidSymbol name="guidToolbarImages" value="{d8e1f2a3-4b5c-6d7e-8f90-123456789abc}">
+      <IDSymbol name="bmpPicToggle" value="1" />
+      <IDSymbol name="bmpPicDef" value="2" />
+      <IDSymbol name="bmpPicImpl" value="3" />
+    </GuidSymbol>
+  </Symbols>
+</CommandTable>

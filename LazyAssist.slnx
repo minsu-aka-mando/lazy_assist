@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LazyAssist.Core/LazyAssist.Core.csproj" />
+    <Project Path="src/LazyAssist.VsExtension/LazyAssist.VsExtension.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LazyAssist.Tests/LazyAssist.Tests.csproj" />
+    <Project Path="tests/la_test_menu_extension/la_test_menu_extension.csproj" />
+  </Folder>
+</Solution>

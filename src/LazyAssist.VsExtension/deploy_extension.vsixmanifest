@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
+  <Metadata>
+    <Identity Id="LazyAssist.Productivity.v1" Version="1.0.1" Language="en-US" Publisher="LazyAssist" />
+    <DisplayName>LazyAssist - C/C++ Productivity Plugin</DisplayName>
+    <Description xml:space="preserve">Visual Studio Assist style extension providing fast Header/CPP toggle, symbol DB indexing, incremental re-analysis on save, and jump to definition/implementation.</Description>
+  </Metadata>
+  <Installation InstalledByMsi="false" AllUsers="false">
+    <InstallationTarget Id="Microsoft.VisualStudio.Community" Version="[17.0, 19.0)">
+      <ProductArchitecture>amd64</ProductArchitecture>
+    </InstallationTarget>
+    <InstallationTarget Id="Microsoft.VisualStudio.Pro" Version="[17.0, 19.0)">
+      <ProductArchitecture>amd64</ProductArchitecture>
+    </InstallationTarget>
+    <InstallationTarget Id="Microsoft.VisualStudio.Enterprise" Version="[17.0, 19.0)">
+      <ProductArchitecture>amd64</ProductArchitecture>
+    </InstallationTarget>
+  </Installation>
+  <Dependencies>
+    <Dependency Id="Microsoft.Framework.NDP" DisplayName="Microsoft .NET Framework" Version="[4.5,)" />
+  </Dependencies>
+  <Assets>
+    <Asset Type="Microsoft.VisualStudio.VsPackage" d:Source="File" Path="LazyAssist.VsExtension.dll" />
+    <Asset Type="Microsoft.VisualStudio.MefComponent" d:Source="File" Path="LazyAssist.VsExtension.dll" />
+  </Assets>
+</PackageManifest>

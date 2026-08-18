@@ -1,0 +1,329 @@
+using System;
+using System.Collections.Concurrent;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
+using EnvDTE;
+using EnvDTE80;
+using LazyAssist.Core.Database;
+using LazyAssist.Core.Services;
+using LazyAssist.VsExtension.Commands;
+using Microsoft.VisualStudio;
+using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Shell.Interop;
+using Task = System.Threading.Tasks.Task;
+
+namespace LazyAssist.VsExtension
+{
+    [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
+    [Guid("7e91456a-1234-4567-89ab-cdef01234567")]
+    [ProvideBindingPath]
+    [ProvideMenuResource("Menus.ctmenu", 1)]
+    [ProvideAutoLoad(VSConstants.UICONTEXT.NoSolution_string, PackageAutoLoadFlags.BackgroundLoad)]
+    [ProvideAutoLoad(VSConstants.UICONTEXT.SolutionExists_string, PackageAutoLoadFlags.BackgroundLoad)]
+    public sealed class LazyAssistPackage : AsyncPackage, IVsRunningDocTableEvents, IVsSolutionEvents
+    {
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+        private static extern bool SetDllDirectory(string lpPathName);
+
+        static LazyAssistPackage()
+        {
+            try
+            {
+                string folderPath = Path.GetDirectoryName(typeof(LazyAssistPackage).Assembly.Location) ?? string.Empty;
+                if (!string.IsNullOrEmpty(folderPath))
+                {
+                    string arch = IntPtr.Size == 8 ? "win-x64" : "win-x86";
+                    string nativeDir = Path.Combine(folderPath, "runtimes", arch, "native");
+                    if (Directory.Exists(nativeDir))
+                    {
+                        SetDllDirectory(nativeDir);
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            AppDomain.CurrentDomain.AssemblyResolve += (sender, args) =>
+            {
+                try
+                {
+                    string assemblyName = new System.Reflection.AssemblyName(args.Name).Name + ".dll";
+                    string folderPath = Path.GetDirectoryName(typeof(LazyAssistPackage).Assembly.Location);
+                    if (!string.IsNullOrEmpty(folderPath))
+                    {
+                        string assemblyPath = Path.Combine(folderPath, assemblyName);
+                        if (File.Exists(assemblyPath))
+                        {
+                            return System.Reflection.Assembly.LoadFrom(assemblyPath);
+                        }
+                    }
+                }
+                catch
+                {
+                }
+                return null;
+            };
+        }
+        private SymbolDatabase? _database;
+        private SymbolIndexerService? _indexerService;
+        private ProfilerService? _profiler;
+        private BackgroundIndexerQueue? _backgroundQueue;
+        private RunningDocumentTable? _rdt;
+        private uint _rdtCookie;
+        private IVsSolution? _solutionService;
+        private uint _solutionCookie;
+        private IVsOutputWindowPane? _outputPane;
+
+        public SymbolIndexerService? IndexerService => _indexerService;
+        public ProfilerService? Profiler => _profiler;
+        public BackgroundIndexerQueue? BackgroundQueue => _backgroundQueue;
+
+        protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
+        {
+            await this.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+
+            try
+            {
+                _solutionService = await GetServiceAsync(typeof(SVsSolution)) as IVsSolution;
+                if (_solutionService != null)
+                {
+                    _solutionService.AdviseSolutionEvents(this, out _solutionCookie);
+                }
+            }
+            catch (Exception ex)
+            {
+                OutputLog($"[Error] SolutionService subscription failed: {ex.Message}");
+            }
+
+            try
+            {
+                InitializeSymbolService();
+            }
+            catch (Exception ex)
+            {
+                OutputLog($"[Error] SymbolService initialization failed: {ex.Message}");
+            }
+
+            try
+            {
+                await ToggleHeaderCppCommand.InitializeAsync(this);
+                await GoToDefinitionCommand.InitializeAsync(this, () => _indexerService);
+                await GoToImplementationCommand.InitializeAsync(this, () => _indexerService);
+            }
+            catch (Exception ex)
+            {
+                OutputLog($"[Error] Command initialization failed: {ex.Message}");
+            }
+
+            _rdt = new RunningDocumentTable(this);
+            _rdtCookie = _rdt.Advise(this);
+
+            OutputLog("LazyAssist Package initialized with Background Indexing & Profiling.");
+        }
+
+        private void InitializeSymbolService()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+
+            var dte = Package.GetGlobalService(typeof(SDTE)) as DTE2;
+            string solutionDir = string.Empty;
+
+            if (dte?.Solution != null && !string.IsNullOrEmpty(dte.Solution.FullName))
+            {
+                solutionDir = Path.GetDirectoryName(dte.Solution.FullName) ?? string.Empty;
+            }
+
+            if (string.IsNullOrEmpty(solutionDir))
+            {
+                // No solution loaded yet, symbol database will be initialized when a solution is opened
+                OutputLog("No solution is currently open. Waiting for solution open event...");
+                return;
+            }
+
+            // Dispose existing session if switching solutions
+            _backgroundQueue?.Dispose();
+            _backgroundQueue = null;
+            _database?.Dispose();
+            _database = null;
+
+            string dbPath = Path.Combine(solutionDir, "lazyassist.db");
+            _database = new SymbolDatabase(dbPath);
+            _profiler = new ProfilerService();
+            _indexerService = new SymbolIndexerService(_database, _profiler);
+            _backgroundQueue = new BackgroundIndexerQueue(_indexerService, _profiler);
+
+            _backgroundQueue.OnFileProcessed += (file, parsed, elapsedMs, symbolCount) =>
+            {
+                string fileName = Path.GetFileName(file);
+                if (parsed)
+                {
+                    OutputLog($"[Profiling] Indexed '{fileName}' in {elapsedMs:F2} ms (Extracted {symbolCount} symbols).");
+                }
+                else
+                {
+                    OutputLog($"[Profiling] Skipped '{fileName}' (Unchanged hash).");
+                }
+            };
+
+            OutputLog($"Symbol Database initialized for Solution: '{dbPath}'");
+
+            // Trigger background solution indexing on a separate thread
+            if (!string.IsNullOrEmpty(solutionDir) && Directory.Exists(solutionDir))
+            {
+                _backgroundQueue.EnqueueDirectory(solutionDir);
+            }
+        }
+
+        private void OutputLog(string message)
+        {
+            try
+            {
+                ThreadHelper.ThrowIfNotOnUIThread();
+                if (_outputPane == null)
+                {
+                    var outputWindow = GetService(typeof(SVsOutputWindow)) as IVsOutputWindow;
+                    Guid customGuid = new Guid("a7c12345-6789-4321-abcd-1234567890ab");
+                    outputWindow?.CreatePane(ref customGuid, "LazyAssist Diagnostics", 1, 1);
+                    outputWindow?.GetPane(ref customGuid, out _outputPane);
+                }
+                _outputPane?.OutputStringThreadSafe($"[LazyAssist] {message}\n");
+            }
+            catch
+            {
+                // Non-critical logging fallback
+            }
+        }
+
+        #region IVsSolutionEvents
+
+        public int OnAfterOpenSolution(object pUnkReserved, int fNewSolution)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            OutputLog("Solution opened event received. Re-initializing Symbol Database in solution directory...");
+            InitializeSymbolService();
+            return VSConstants.S_OK;
+        }
+
+        public int OnBeforeCloseSolution(object pUnkReserved)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            OutputLog("Solution closing. Disposing Symbol Database...");
+            _backgroundQueue?.Dispose();
+            _backgroundQueue = null;
+            _database?.Dispose();
+            _database = null;
+            _indexerService = null;
+            return VSConstants.S_OK;
+        }
+
+        public int OnAfterCloseSolution(object pUnkReserved) => VSConstants.S_OK;
+        public int OnAfterOpenProject(IVsHierarchy pHierarchy, int fAdded) => VSConstants.S_OK;
+        public int OnQueryCloseProject(IVsHierarchy pHierarchy, int fRemoving, ref int pfCancel) => VSConstants.S_OK;
+        public int OnBeforeCloseProject(IVsHierarchy pHierarchy, int fRemoved) => VSConstants.S_OK;
+        public int OnQueryCloseSolution(object pUnkReserved, ref int pfCancel) => VSConstants.S_OK;
+        public int OnAfterLoadProject(IVsHierarchy pStubHierarchy, IVsHierarchy pRealHierarchy) => VSConstants.S_OK;
+        public int OnQueryUnloadProject(IVsHierarchy pRealHierarchy, ref int pfCancel) => VSConstants.S_OK;
+        public int OnBeforeUnloadProject(IVsHierarchy pRealHierarchy, IVsHierarchy pStubHierarchy) => VSConstants.S_OK;
+
+        #endregion
+
+        private readonly ConcurrentDictionary<string, System.Threading.Timer> _debounceTimers = new ConcurrentDictionary<string, System.Threading.Timer>(StringComparer.OrdinalIgnoreCase);
+
+        #region IVsRunningDocTableEvents (Live Edit & Save Background Re-analysis)
+
+        public int OnBeforeDocumentWindowShow(uint docCookie, int fFirstShow, IVsWindowFrame pFrame)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (_rdt != null && _backgroundQueue != null)
+            {
+                var docInfo = _rdt.GetDocumentInfo(docCookie);
+                string filePath = docInfo.Moniker;
+
+                if (!string.IsNullOrEmpty(filePath) && File.Exists(filePath) && SymbolIndexerService.IsSupportedFile(filePath))
+                {
+                    // Prioritize active opened file and its included external headers!
+                    _backgroundQueue.EnqueueHighPriorityFile(filePath, force: false, resolveIncludes: true);
+                }
+            }
+            return VSConstants.S_OK;
+        }
+
+        public int OnAfterSave(uint docCookie)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (_rdt != null && _backgroundQueue != null)
+            {
+                var docInfo = _rdt.GetDocumentInfo(docCookie);
+                string filePath = docInfo.Moniker;
+
+                if (!string.IsNullOrEmpty(filePath) && File.Exists(filePath) && SymbolIndexerService.IsSupportedFile(filePath))
+                {
+                    // High-priority immediate re-index on save
+                    _backgroundQueue.EnqueueHighPriorityFile(filePath, force: true, resolveIncludes: true);
+                }
+            }
+            return VSConstants.S_OK;
+        }
+
+        public int OnAfterAttributeChange(uint docCookie, uint grfAttribs)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            // Any document attribute change / content dirty change event
+            if (_rdt != null && _backgroundQueue != null)
+            {
+                var docInfo = _rdt.GetDocumentInfo(docCookie);
+                string filePath = docInfo.Moniker;
+
+                if (!string.IsNullOrEmpty(filePath) && File.Exists(filePath) && SymbolIndexerService.IsSupportedFile(filePath))
+                {
+                    // Debounce typing modifications (1.5 seconds after last keystroke)
+                    _debounceTimers.AddOrUpdate(
+                        filePath,
+                        path => new System.Threading.Timer(_ =>
+                        {
+                            _backgroundQueue.EnqueueHighPriorityFile(path, force: false, resolveIncludes: false);
+                        }, null, 1500, Timeout.Infinite),
+                        (path, existingTimer) =>
+                        {
+                            existingTimer.Change(1500, Timeout.Infinite);
+                            return existingTimer;
+                        });
+                }
+            }
+            return VSConstants.S_OK;
+        }
+
+        public int OnAfterDocumentWindowHide(uint docCookie, IVsWindowFrame pFrame) => VSConstants.S_OK;
+        public int OnAfterFirstDocumentLock(uint docCookie, uint dwRDTLockType, uint dwReadLocksRemaining, uint dwEditLocksRemaining) => VSConstants.S_OK;
+        public int OnBeforeLastDocumentUnlock(uint docCookie, uint dwRDTLockType, uint dwReadLocksRemaining, uint dwEditLocksRemaining) => VSConstants.S_OK;
+
+        #endregion
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                ThreadHelper.ThrowIfNotOnUIThread();
+                if (_rdt != null && _rdtCookie != 0)
+                {
+                    _rdt.Unadvise(_rdtCookie);
+                }
+                if (_solutionService != null && _solutionCookie != 0)
+                {
+                    _solutionService.UnadviseSolutionEvents(_solutionCookie);
+                }
+                foreach (var timer in _debounceTimers.Values)
+                {
+                    timer.Dispose();
+                }
+                _debounceTimers.Clear();
+
+                _backgroundQueue?.Dispose();
+                _database?.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+    }
+}
