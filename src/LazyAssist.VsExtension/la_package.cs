@@ -21,6 +21,10 @@ namespace LazyAssist.VsExtension
     [ProvideMenuResource("Menus.ctmenu", 1)]
     [ProvideAutoLoad(VSConstants.UICONTEXT.NoSolution_string, PackageAutoLoadFlags.BackgroundLoad)]
     [ProvideAutoLoad(VSConstants.UICONTEXT.SolutionExists_string, PackageAutoLoadFlags.BackgroundLoad)]
+    [ProvideAutoLoad(VSConstants.UICONTEXT.SolutionHasMultipleProjects_string, PackageAutoLoadFlags.BackgroundLoad)]
+    [ProvideAutoLoad(VSConstants.UICONTEXT.SolutionHasSingleProject_string, PackageAutoLoadFlags.BackgroundLoad)]
+    [ProvideAutoLoad(VSConstants.UICONTEXT.CodeWindow_string, PackageAutoLoadFlags.BackgroundLoad)]
+    [ProvideAutoLoad(VSConstants.UICONTEXT.SolutionOpening_string, PackageAutoLoadFlags.BackgroundLoad)]
     public sealed class LazyAssistPackage : AsyncPackage, IVsRunningDocTableEvents, IVsSolutionEvents
     {
         [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
@@ -236,6 +240,11 @@ namespace LazyAssist.VsExtension
         public int OnBeforeDocumentWindowShow(uint docCookie, int fFirstShow, IVsWindowFrame pFrame)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
+            if (_backgroundQueue == null)
+            {
+                InitializeSymbolService();
+            }
+
             if (_rdt != null && _backgroundQueue != null)
             {
                 var docInfo = _rdt.GetDocumentInfo(docCookie);
@@ -253,6 +262,11 @@ namespace LazyAssist.VsExtension
         public int OnAfterSave(uint docCookie)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
+            if (_backgroundQueue == null)
+            {
+                InitializeSymbolService();
+            }
+
             if (_rdt != null && _backgroundQueue != null)
             {
                 var docInfo = _rdt.GetDocumentInfo(docCookie);
