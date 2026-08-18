@@ -123,10 +123,78 @@ namespace LazyAssist.VsExtension
                 OutputLog($"[Error] Command initialization failed: {ex.Message}");
             }
 
+            try
+            {
+                EnsureKeyBindings();
+            }
+            catch (Exception ex)
+            {
+                OutputLog($"[Warning] KeyBindings auto-configuration failed: {ex.Message}");
+            }
+
             _rdt = new RunningDocumentTable(this);
             _rdtCookie = _rdt.Advise(this);
 
             OutputLog("LazyAssist Package initialized with Background Indexing & Profiling.");
+        }
+
+        private void EnsureKeyBindings()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            try
+            {
+                var dte = Package.GetGlobalService(typeof(SDTE)) as DTE2;
+                if (dte == null) return;
+
+                BindShortcut(dte, "LazyAssist.ToggleHeaderCpp", "Text Editor::Alt+O", "Global::Alt+O");
+                BindShortcut(dte, "LazyAssist.GoToDefinition", "Text Editor::Alt+G");
+                BindShortcut(dte, "LazyAssist.GoToImplementation", "Text Editor::Alt+I");
+            }
+            catch
+            {
+            }
+        }
+
+        private void BindShortcut(DTE2 dte, string commandCanonicalName, params string[] shortcutBindings)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            try
+            {
+                Command cmd = null;
+                try
+                {
+                    cmd = dte.Commands.Item(commandCanonicalName);
+                }
+                catch { }
+
+                if (cmd == null)
+                {
+                    foreach (Command c in dte.Commands)
+                    {
+                        if (string.Equals(c.Name, commandCanonicalName, StringComparison.OrdinalIgnoreCase))
+                        {
+                            cmd = c;
+                            break;
+                        }
+                    }
+                }
+
+                if (cmd != null)
+                {
+                    if (cmd.Bindings is object[] currentBindings && currentBindings.Length > 0)
+                    {
+                        // Already bound
+                        return;
+                    }
+
+                    cmd.Bindings = shortcutBindings;
+                    OutputLog($"Applied default keybindings for {commandCanonicalName}: {string.Join(", ", shortcutBindings)}");
+                }
+            }
+            catch (Exception ex)
+            {
+                OutputLog($"[Debug] Could not set keybinding for {commandCanonicalName}: {ex.Message}");
+            }
         }
 
         private void InitializeSymbolService()

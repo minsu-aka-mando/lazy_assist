@@ -110,6 +110,11 @@
     <KeyBinding guid="guidLazyAssistPackageCmdSet" id="cmdidToggleHeaderCpp" editor="guidTextEditor" key1="O" mod1="ALT" />
     <KeyBinding guid="guidLazyAssistPackageCmdSet" id="cmdidGoToDefinition" editor="guidTextEditor" key1="G" mod1="ALT" />
     <KeyBinding guid="guidLazyAssistPackageCmdSet" id="cmdidGoToImplementation" editor="guidTextEditor" key1="I" mod1="ALT" />
+
+    <!-- Global Scope Fallback -->
+    <KeyBinding guid="guidLazyAssistPackageCmdSet" id="cmdidToggleHeaderCpp" editor="guidVSStd97" key1="O" mod1="ALT" />
+    <KeyBinding guid="guidLazyAssistPackageCmdSet" id="cmdidGoToDefinition" editor="guidVSStd97" key1="G" mod1="ALT" />
+    <KeyBinding guid="guidLazyAssistPackageCmdSet" id="cmdidGoToImplementation" editor="guidVSStd97" key1="I" mod1="ALT" />
   </KeyBindings>
 
   <Symbols>
