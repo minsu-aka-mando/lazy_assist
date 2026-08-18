@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -23,7 +24,7 @@ namespace LazyAssist.Core.Services
         private readonly BlockingCollection<IndexWorkItem> _highPriorityQueue;
         private readonly BlockingCollection<IndexWorkItem> _normalQueue;
         private readonly CancellationTokenSource _cts;
-        private readonly Task _workerTask;
+        private readonly Task[] _workerTasks;
         private readonly HashSet<string> _enqueuedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         public event Action<string, bool, double, int>? OnFileProcessed;
@@ -32,12 +33,13 @@ namespace LazyAssist.Core.Services
         private int _totalEnqueued = 0;
         private int _processedCount = 0;
 
+        public int WorkerCount { get; }
         public int TotalEnqueued => _totalEnqueued;
         public int ProcessedCount => _processedCount;
         public int QueueCount => _highPriorityQueue.Count + _normalQueue.Count;
         public bool IsIndexing => QueueCount > 0;
 
-        public BackgroundIndexerQueue(SymbolIndexerService indexerService, ProfilerService profiler)
+        public BackgroundIndexerQueue(SymbolIndexerService indexerService, ProfilerService profiler, int? workerCount = null)
         {
             _indexerService = indexerService ?? throw new ArgumentNullException(nameof(indexerService));
             _profiler = profiler ?? new ProfilerService();
@@ -45,12 +47,18 @@ namespace LazyAssist.Core.Services
             _normalQueue = new BlockingCollection<IndexWorkItem>();
             _cts = new CancellationTokenSource();
 
-            // Run queue consumer on a dedicated background thread
-            _workerTask = Task.Factory.StartNew(
-                ProcessQueue,
-                _cts.Token,
-                TaskCreationOptions.LongRunning,
-                TaskScheduler.Default);
+            // CPU Core / 2 worker threads (minimum 1)
+            WorkerCount = workerCount ?? Math.Max(1, Environment.ProcessorCount / 2);
+
+            _workerTasks = new Task[WorkerCount];
+            for (int i = 0; i < WorkerCount; i++)
+            {
+                _workerTasks[i] = Task.Factory.StartNew(
+                    ProcessQueue,
+                    _cts.Token,
+                    TaskCreationOptions.LongRunning,
+                    TaskScheduler.Default);
+            }
         }
 
         public void EnqueueHighPriorityFile(string filePath, string? content = null, bool force = false, bool resolveIncludes = true)
@@ -118,7 +126,7 @@ namespace LazyAssist.Core.Services
                     // Consume high-priority items first
                     if (_highPriorityQueue.TryTake(out item))
                     {
-                        // Process high priority item
+                        // High priority item taken
                     }
                     else
                     {
@@ -201,7 +209,7 @@ namespace LazyAssist.Core.Services
             _normalQueue.CompleteAdding();
             try
             {
-                _workerTask.Wait(1000);
+                Task.WaitAll(_workerTasks, 1500);
             }
             catch { }
             _highPriorityQueue.Dispose();

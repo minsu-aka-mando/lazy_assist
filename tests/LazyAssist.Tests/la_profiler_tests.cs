@@ -86,5 +86,32 @@ namespace LazyAssist.Tests
             var metrics = _profiler.GetMetrics();
             Assert.True(metrics.TotalParseRequests > 0);
         }
+
+        [Fact]
+        public void BackgroundIndexerQueue_ProcessesMultipleFilesWithMultiThreading()
+        {
+            const int fileCount = 20;
+            var countdown = new CountdownEvent(fileCount);
+
+            _queue.OnFileProcessed += (f, parsed, elapsed, count) =>
+            {
+                if (!countdown.IsSet)
+                {
+                    countdown.Signal();
+                }
+            };
+
+            for (int i = 0; i < fileCount; i++)
+            {
+                string file = $@"C:\src\WorkerTest_{i}.cs";
+                string code = $"public class WorkerClass{i} {{ public void Run{i}() {{}} }}";
+                _queue.EnqueueFile(file, code, force: true);
+            }
+
+            bool completed = countdown.Wait(5000);
+            Assert.True(completed, "Multi-threaded background queue should process all 20 files within 5s.");
+            Assert.True(_queue.WorkerCount >= 1);
+            Assert.Equal(fileCount, _queue.ProcessedCount);
+        }
     }
 }
