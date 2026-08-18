@@ -294,7 +294,7 @@ namespace LazyAssist.VsExtension
                     var projectFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     foreach (Project project in dte.Solution.Projects)
                     {
-                        CollectProjectItems(project, projectFiles, projectDirs);
+                        CollectProjectItems(project, projectFiles, projectDirs, _indexerService, solutionDir);
                     }
 
                     OutputLog($"Collected {projectFiles.Count} files directly from Solution Projects.");
@@ -321,7 +321,7 @@ namespace LazyAssist.VsExtension
             }
         }
 
-        private static void CollectProjectItems(Project project, HashSet<string> files, HashSet<string> projectDirs)
+        private static void CollectProjectItems(Project project, HashSet<string> files, HashSet<string> projectDirs, SymbolIndexerService? indexerService, string solutionDir)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             if (project == null) return;
@@ -335,7 +335,7 @@ namespace LazyAssist.VsExtension
                     {
                         if (item.SubProject != null)
                         {
-                            CollectProjectItems(item.SubProject, files, projectDirs);
+                            CollectProjectItems(item.SubProject, files, projectDirs, indexerService, solutionDir);
                         }
                     }
                 }
@@ -351,17 +351,31 @@ namespace LazyAssist.VsExtension
                     {
                         projectDirs.Add(projDir);
                     }
+
+                    // Extract C++ AdditionalIncludeDirectories from .vcxproj
+                    if (project.FullName.EndsWith(".vcxproj", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var incDirs = SymbolIndexerService.ExtractIncludeDirectoriesFromVcxproj(project.FullName, solutionDir);
+                        if (incDirs.Count > 0 && indexerService != null)
+                        {
+                            indexerService.AddIncludeDirectories(incDirs);
+                            foreach (var incDir in incDirs)
+                            {
+                                projectDirs.Add(incDir);
+                            }
+                        }
+                    }
                 }
             }
             catch { }
 
             if (project.ProjectItems != null)
             {
-                CollectItemsRecursive(project.ProjectItems, files, projectDirs);
+                CollectItemsRecursive(project.ProjectItems, files, projectDirs, indexerService, solutionDir);
             }
         }
 
-        private static void CollectItemsRecursive(ProjectItems items, HashSet<string> files, HashSet<string> projectDirs)
+        private static void CollectItemsRecursive(ProjectItems items, HashSet<string> files, HashSet<string> projectDirs, SymbolIndexerService? indexerService, string solutionDir)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             if (items == null) return;
@@ -381,12 +395,12 @@ namespace LazyAssist.VsExtension
 
                     if (item.SubProject != null)
                     {
-                        CollectProjectItems(item.SubProject, files, projectDirs);
+                        CollectProjectItems(item.SubProject, files, projectDirs, indexerService, solutionDir);
                     }
 
                     if (item.ProjectItems != null && item.ProjectItems.Count > 0)
                     {
-                        CollectItemsRecursive(item.ProjectItems, files, projectDirs);
+                        CollectItemsRecursive(item.ProjectItems, files, projectDirs, indexerService, solutionDir);
                     }
                 }
                 catch

@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using LazyAssist.Core.Database;
 using LazyAssist.Core.Models;
 using LazyAssist.Core.Parser;
@@ -108,7 +109,7 @@ namespace LazyAssist.Core.Services
                 }
             }
 
-            // 2. Direct path check against candidate directories (fast O(1) file existence checks, no deep recursion)
+            // 2. Direct path check against candidate directories (registered additional include directories & SDKs)
             List<string> candidateDirs;
             lock (_additionalIncludeDirectories)
             {
@@ -132,8 +133,84 @@ namespace LazyAssist.Core.Services
                 }
             }
 
+            // 3. Check common sibling/parent include directories (include, inc, Common, Shared, Public)
+            if (!string.IsNullOrEmpty(currentDir))
+            {
+                var dirInfo = new DirectoryInfo(currentDir);
+                for (int depth = 0; depth < 4 && dirInfo != null; depth++, dirInfo = dirInfo.Parent)
+                {
+                    foreach (var incFolder in new[] { "include", "inc", "includes", "Common", "Shared", "Public", "Header Files" })
+                    {
+                        try
+                        {
+                            string candidateDir = Path.Combine(dirInfo.FullName, incFolder);
+                            if (Directory.Exists(candidateDir))
+                            {
+                                string target = Path.Combine(candidateDir, includeName);
+                                if (File.Exists(target))
+                                {
+                                    string full = Path.GetFullPath(target);
+                                    _includePathCache[cacheKey] = full;
+                                    AddIncludeDirectories(new[] { candidateDir });
+                                    return full;
+                                }
+                            }
+                        }
+                        catch { }
+                    }
+                }
+            }
+
             _includePathCache[cacheKey] = null;
             return null;
+        }
+
+        public static List<string> ExtractIncludeDirectoriesFromVcxproj(string vcxprojPath, string solutionDir = "")
+        {
+            var dirs = new List<string>();
+            if (string.IsNullOrWhiteSpace(vcxprojPath) || !File.Exists(vcxprojPath))
+                return dirs;
+
+            try
+            {
+                string projectDir = Path.GetDirectoryName(vcxprojPath) ?? string.Empty;
+                string content = File.ReadAllText(vcxprojPath);
+
+                var regex = new Regex(@"<(?:AdditionalIncludeDirectories|IncludePath)>(?<paths>[^<]+)</(?:AdditionalIncludeDirectories|IncludePath)>", RegexOptions.IgnoreCase);
+                var matches = regex.Matches(content);
+
+                foreach (Match match in matches)
+                {
+                    string pathsRaw = match.Groups["paths"].Value;
+                    var splitPaths = pathsRaw.Split(';');
+                    foreach (var rawPart in splitPaths)
+                    {
+                        string part = rawPart.Trim();
+                        if (string.IsNullOrEmpty(part) || part.StartsWith("%(") || part.Contains("$("))
+                        {
+                            part = part.Replace("$(ProjectDir)", projectDir + Path.DirectorySeparatorChar)
+                                       .Replace("$(SolutionDir)", solutionDir + Path.DirectorySeparatorChar)
+                                       .Replace("$(MSBuildProjectDirectory)", projectDir + Path.DirectorySeparatorChar);
+                        }
+
+                        if (string.IsNullOrWhiteSpace(part) || part.Contains("$("))
+                            continue;
+
+                        try
+                        {
+                            string fullPath = Path.IsPathRooted(part) ? Path.GetFullPath(part) : Path.GetFullPath(Path.Combine(projectDir, part));
+                            if (Directory.Exists(fullPath))
+                            {
+                                dirs.Add(fullPath);
+                            }
+                        }
+                        catch { }
+                    }
+                }
+            }
+            catch { }
+
+            return dirs.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
 
         public static bool IsCsFile(string filePath)
