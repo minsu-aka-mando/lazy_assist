@@ -1,0 +1,61 @@
+name: Build & Release VSIX
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+
+      - name: Setup NuGet
+        uses: NuGet/setup-nuget@v2
+
+      - name: Restore NuGet packages
+        run: nuget restore LazyAssist.slnx || dotnet restore LazyAssist.slnx
+
+      - name: Build VSIX (Release)
+        run: msbuild src\LazyAssist.VsExtension\LazyAssist.VsExtension.csproj /p:Configuration=Release /p:DeployExtension=false /p:CreateVsixContainer=true
+
+      - name: Run Tests
+        run: dotnet test tests\LazyAssist.Tests\LazyAssist.Tests.csproj -c Release
+
+      - name: Locate VSIX artifact
+        id: get_vsix
+        shell: pwsh
+        run: |
+          $vsix = Get-ChildItem -Path "src\LazyAssist.VsExtension\bin\Release" -Recurse -Filter "*.vsix" | Select-Object -First 1
+          if ($null -eq $vsix) {
+            Write-Error "VSIX file not found!"
+            exit 1
+          }
+          Write-Host "Found VSIX: $($vsix.FullName)"
+          echo "VSIX_PATH=$($vsix.FullName)" >> $env:GITHUB_ENV
+          echo "VSIX_NAME=$($vsix.Name)" >> $env:GITHUB_ENV
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: ${{ env.VSIX_PATH }}
+          generate_release_notes: true
+          draft: false
+          prerelease: false
